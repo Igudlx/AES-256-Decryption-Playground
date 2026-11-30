@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AES-256 Decryption Playground</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <!-- Main Container -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-400 font-mono text-sm font-semibold">
+            256
+          </span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            AES-256 Decryption Playground
+          </h1>
+        </div>
+        <p class="mt-1.5 text-sm text-slate-400">
+          Client-side decryption using Web Crypto API (AES-CBC) and a self-contained pure JS block/stream engine.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button
+          id="resetDefaultsBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer"
+        >
+          Reset Sample Values
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Feedback Banner -->
+    <div id="statusBanner" class="hidden mt-5 rounded-xl border px-4 py-3 text-sm transition-all" role="alert">
+      <div class="flex items-start justify-between gap-3">
+        <div id="statusMessage" class="font-medium break-words"></div>
+        <button
+          id="dismissBannerBtn"
+          type="button"
+          aria-label="Dismiss message"
+          class="text-xs opacity-70 hover:opacity-100 px-1.5 py-0.5 rounded cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Column: Inputs & Mode Controls -->
+      <section class="lg:col-span-6 space-y-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">
+          Inputs &amp; Cipher Configuration
+        </h2>
+
+        <!-- Ciphertext Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="ciphertextInput" class="block text-sm font-medium text-slate-200">
+              Ciphertext (Base64)
+            </label>
+            <span id="ctByteLen" class="text-xs font-mono text-slate-400">32 bytes</span>
+          </div>
+          <textarea
+            id="ciphertextInput"
+            rows="2"
+            spellcheck="false"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-100 outline-none transition"
+            placeholder="Enter Base64 ciphertext..."
+          >QA90ufgewhaHbsuIMUpxBHS6prqMJeI2TXQZq6tbsb4=</textarea>
+        </div>
+
+        <!-- Key Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="keyInput" class="block text-sm font-medium text-slate-200">
+              Key (Hex, 32 bytes / 256-bit)
+            </label>
+            <span id="keyByteLen" class="text-xs font-mono text-emerald-400">32 bytes</span>
+          </div>
+          <input
+            id="keyInput"
+            type="text"
+            spellcheck="false"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-100 outline-none transition"
+            value="0a7b322ee43a60b4fb4389e233fb9044bbfa59f68250e5e98784328e85811424"
+          />
+        </div>
+
+        <!-- IV Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="ivInput" class="block text-sm font-medium text-slate-200">
+              IV / Counter / Nonce (Hex, 16 bytes / 128-bit)
+            </label>
+            <span id="ivByteLen" class="text-xs font-mono text-emerald-400">16 bytes</span>
+          </div>
+          <input
+            id="ivInput"
+            type="text"
+            spellcheck="false"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-100 outline-none transition"
+            value="050c6ae25c94fccbd7b1a57c3b5c83f6"
+          />
+        </div>
+
+        <!-- Engine & Mode Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div>
+            <label for="engineSelect" class="block text-sm font-medium text-slate-200 mb-1.5">
+              Implementation
+            </label>
+            <select
+              id="engineSelect"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm text-slate-100 outline-none transition cursor-pointer"
+            >
+              <option value="webcrypto" selected>Web Crypto API (CBC)</option>
+              <option value="purejs">Pure JS Engine (All Modes)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="modeSelect" class="block text-sm font-medium text-slate-200 mb-1.5">
+              Cipher Mode
+            </label>
+            <select
+              id="modeSelect"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm text-slate-100 outline-none transition cursor-pointer"
+            >
+              <option value="CBC" selected>CBC</option>
+              <option value="CTR">CTR (Big-Endian 128-bit)</option>
+              <option value="CFB">CFB (Full 128-bit Block)</option>
+              <option value="OFB">OFB (Full 128-bit Block)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- PKCS#7 Unpad Toggle (CBC) -->
+        <div id="pkcs7Container" class="flex items-center justify-between rounded-xl bg-slate-950/80 border border-slate-800 px-4 py-3">
+          <div>
+            <label for="pkcs7Toggle" class="text-sm font-medium text-slate-200 cursor-pointer">
+              PKCS#7 Unpadding (CBC)
+            </label>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Strip trailing PKCS#7 pad bytes when enabled; keep raw block bytes when off.
+            </p>
+          </div>
+          <input
+            id="pkcs7Toggle"
+            type="checkbox"
+            checked
+            class="w-4 h-4 rounded accent-indigo-500 cursor-pointer"
+          />
+        </div>
+
+        <!-- Decrypt Button -->
+        <button
+          id="decryptBtn"
+          type="button"
+          class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 transition cursor-pointer"
+        >
+          Decrypt Payload
+        </button>
+      </section>
+
+      <!-- Right Column: Outputs -->
+      <section class="lg:col-span-6 space-y-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">
+            Decrypted Output
+          </h2>
+          <span id="outputMeta" class="text-xs font-mono text-slate-400">Ready</span>
+        </div>
+
+        <!-- UTF-8 Output -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="utf8Output" class="text-sm font-medium text-slate-200">
+              UTF-8 Text
+            </label>
+            <button
+              type="button"
+              data-copy-target="utf8Output"
+              class="copy-btn text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded-md hover:bg-slate-800 transition cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <textarea
+            id="utf8Output"
+            rows="3"
+            readonly
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-200 outline-none"
+            placeholder="Click 'Decrypt Payload' to view output..."
+          ></textarea>
+          <p id="utf8Note" class="mt-1 text-xs text-slate-500"></p>
+        </div>
+
+        <!-- Hex Output -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="hexOutput" class="text-sm font-medium text-slate-200">
+              Hexadecimal
+            </label>
+            <button
+              type="button"
+              data-copy-target="hexOutput"
+              class="copy-btn text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded-md hover:bg-slate-800 transition cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <textarea
+            id="hexOutput"
+            rows="2"
+            readonly
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-emerald-300/90 outline-none"
+            placeholder="Hex bytes will appear here..."
+          ></textarea>
+        </div>
+
+        <!-- Base64 Output -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="base64Output" class="text-sm font-medium text-slate-200">
+              Base64
+            </label>
+            <button
+              type="button"
+              data-copy-target="base64Output"
+              class="copy-btn text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded-md hover:bg-slate-800 transition cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <textarea
+            id="base64Output"
+            rows="2"
+            readonly
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-amber-300/90 outline-none"
+            placeholder="Base64 output will appear here..."
+          ></textarea>
+        </div>
+
+        <!-- Technical Note -->
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3.5 text-xs text-slate-400 leading-relaxed">
+          <span class="font-semibold text-slate-300">Note on Web Crypto CBC:</span>
+          The browser's <code class="font-mono text-slate-300">crypto.subtle.decrypt</code> always validates and removes PKCS#7 padding in CBC mode. Switch to the <span class="text-slate-300 font-medium">Pure JS Engine</span> if you need to inspect unpadded CBC blocks or run <span class="text-slate-300 font-medium">CTR</span>, <span class="text-slate-300 font-medium">CFB</span>, or <span class="text-slate-300 font-medium">OFB</span>.
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Self-contained AES-256 implementation (FIPS 197) + CBC, CTR, CFB, OFB modes
+     * paired with Web Crypto API CBC support and Base64 / Hex / UTF-8 utilities.
+     */
+    (function () {
+      const DEFAULTS = {
+        ciphertext: 'QA90ufgewhaHbsuIMUpxBHS6prqMJeI2TXQZq6tbsb4=',
+        key: '0a7b322ee43a60b4fb4389e233fb9044bbfa59f68250e5e98784328e85811424',
+        iv: '050c6ae25c94fccbd7b1a57c3b5c83f6',
+      };
+
+      // DOM References
+      const el = {
+        ciphertext: document.getElementById('ciphertextInput'),
+        key: document.getElementById('keyInput'),
+        iv: document.getElementById('ivInput'),
+        engine: document.getElementById('engineSelect'),
+        mode: document.getElementById('modeSelect'),
+        pkcs7Toggle: document.getElementById('pkcs7Toggle'),
+        pkcs7Container: document.getElementById('pkcs7Container'),
+        decryptBtn: document.getElementById('decryptBtn'),
+        resetBtn: document.getElementById('resetDefaultsBtn'),
+        banner: document.getElementById('statusBanner'),
+        bannerMsg: document.getElementById('statusMessage'),
+        dismissBannerBtn: document.getElementById('dismissBannerBtn'),
+        ctByteLen: document.getElementById('ctByteLen'),
+        keyByteLen: document.getElementById('keyByteLen'),
+        ivByteLen: document.getElementById('ivByteLen'),
+        outputMeta: document.getElementById('outputMeta'),
+        utf8Output: document.getElementById('utf8Output'),
+        utf8Note: document.getElementById('utf8Note'),
+        hexOutput: document.getElementById('hexOutput'),
+        base64Output: document.getElementById('base64Output'),
+      };
+
+      function showBanner(type, message) {
+        el.banner.classList.remove(
+          'hidden',
+          'bg-emerald-950/60',
+          'border-emerald-700/70',
+          'text-emerald-200',
+          'bg-amber-950/60',
+          'border-amber-700/70',
+          'text-amber-200',
+          'bg-rose-950/60',
+          'border-rose-700/70',
+          'text-rose-200'
+        );
+
+        if (type === 'success') {
+          el.banner.classList.add('bg-emerald-950/60', 'border-emerald-700/70', 'text-emerald-200');
+        } else if (type === 'warn') {
+          el.banner.classList.add('bg-amber-950/60', 'border-amber-700/70', 'text-amber-200');
+        } else {
+          el.banner.classList.add('bg-rose-950/60', 'border-rose-700/70', 'text-rose-200');
+        }
+
+        el.bannerMsg.textContent = message;
+      }
+
+      function hideBanner() {
+        el.banner.classList.add('hidden');
+      }
+
+      // Encoding / Decoding helpers
+      function hexToBytes(hexStr, label) {
+        const cleaned = hexStr.trim().replace(/^0x/i, '').replace(/\s+/g, '');
+        if (!cleaned) {
+          throw new Error(`${label} cannot be empty.`);
+        }
+        if (!/^[0-9a-fA-F]+$/.test(cleaned) || cleaned.length % 2 !== 0) {
+          throw new Error(`${label} must be valid even-length hexadecimal.`);
+        }
+        const out = new Uint8Array(cleaned.length / 2);
+        for (let i = 0; i < out.length; i++) {
+          out[i] = parseInt(cleaned.slice(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+      }
+
+      function bytesToHex(bytes) {
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function base64ToBytes(b64Str) {
+        const cleaned = b64Str.trim().replace(/\s+/g, '');
+        if (!cleaned) {
+          throw new Error('Ciphertext cannot be empty.');
+        }
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned) || cleaned.length % 4 !== 0) {
+          throw new Error('Ciphertext must be valid Base64.');
+        }
+        const binary = atob(cleaned);
+        const out = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          out[i] = binary.charCodeAt(i);
+        }
+        return out;
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function bytesToUtf8Safe(bytes) {
+        try {
+          const decoder = new TextDecoder('utf-8', { fatal: true });
+          return { text: decoder.decode(bytes), validUtf8: true };
+        } catch (_err) {
+          // Fallback replacement view so binary/non-UTF-8 bytes remain inspectable
+          const lossy = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          return { text: lossy, validUtf8: false };
+        }
+      }
+
+      function unpadPkcs7(data, blockSize = 16) {
+        if (data.length === 0 || data.length % blockSize !== 0) {
+          throw new Error('Invalid data length for PKCS#7 unpadding.');
+        }
+        const padLen = data[data.length - 1];
+        if (padLen < 1 || padLen > blockSize) {
+          throw new Error(`Invalid PKCS#7 padding byte (0x${padLen.toString(16).padStart(2, '0')}).`);
+        }
+        for (let i = data.length - padLen; i < data.length; i++) {
+          if (data[i] !== padLen) {
+            throw new Error('PKCS#7 padding byte mismatch across trailing block.');
+          }
+        }
+        return data.slice(0, data.length - padLen);
+      }
+
+      // Pure JS AES-256 Implementation (FIPS 197)
+      const SBOX = new Uint8Array([
+        0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+        0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+        0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+        0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+        0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+        0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+        0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+        0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+        0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+        0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+        0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+        0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+        0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+        0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+        0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+        0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16,
+      ]);
+
+      const INV_SBOX = new Uint8Array([
+        0x52, 0x09, 0x6a, 0xd5, 0x30, 0x36, 0xa5, 0x38, 0xbf, 0x40, 0xa3, 0x9e, 0x81, 0xf3, 0xd7, 0xfb,
+        0x7c, 0xe3, 0x39, 0x82, 0x9b, 0x2f, 0xff, 0x87, 0x34, 0x8e, 0x43, 0x44, 0xc4, 0xde, 0xe9, 0xcb,
+        0x54, 0x7b, 0x94, 0x32, 0xa6, 0xc2, 0x23, 0x3d, 0xee, 0x4c, 0x95, 0x0b, 0x42, 0xfa, 0xc3, 0x4e,
+        0x08, 0x2e, 0xa1, 0x66, 0x28, 0xd9, 0x24, 0xb2, 0x76, 0x5b, 0xa2, 0x49, 0x6d, 0x8b, 0xd1, 0x25,
+        0x72, 0xf8, 0xf6, 0x64, 0x86, 0x68, 0x98, 0x16, 0xd4, 0xa4, 0x5c, 0xcc, 0x5d, 0x65, 0xb6, 0x92,
+        0x6c, 0x70, 0x48, 0x50, 0xfd, 0xed, 0xb9, 0xda, 0x5e, 0x15, 0x46, 0x57, 0xa7, 0x8d, 0x9d, 0x84,
+        0x90, 0xd8, 0xab, 0x00, 0x8c, 0xbc, 0xd3, 0x0a, 0xf7, 0xe4, 0x58, 0x05, 0xb8, 0xb3, 0x45, 0x06,
+        0xd0, 0x2c, 0x1e, 0x8f, 0xca, 0x3f, 0x0f, 0x02, 0xc1, 0xaf, 0xbd, 0x03, 0x01, 0x13, 0x8a, 0x6b,
+        0x3a, 0x91, 0x11, 0x41, 0x4f, 0x67, 0xdc, 0xea, 0x97, 0xf2, 0xcf, 0xce, 0xf0, 0xb4, 0xe6, 0x73,
+        0x96, 0xac, 0x74, 0x22, 0xe7, 0xad, 0x35, 0x85, 0xe2, 0xf9, 0x37, 0xe8, 0x1c, 0x75, 0xdf, 0x6e,
+        0x47, 0xf1, 0x1a, 0x71, 0x1d, 0x29, 0xc5, 0x89, 0x6f, 0xb7, 0x62, 0x0e, 0xaa, 0x18, 0xbe, 0x1b,
+        0xfc, 0x56, 0x3e, 0x4b, 0xc6, 0xd2, 0x79, 0x20, 0x9a, 0xdb, 0xc0, 0xfe, 0x78, 0xcd, 0x5a, 0xf4,
+        0x1f, 0xdd, 0xa8, 0x33, 0x88, 0x07, 0xc7, 0x31, 0xb1, 0x12, 0x10, 0x59, 0x27, 0x80, 0xec, 0x5f,
+        0x60, 0x51, 0x7f, 0xa9, 0x19, 0xb5, 0x4a, 0x0d, 0x2d, 0xe5, 0x7a, 0x9f, 0x93, 0xc9, 0x9c, 0xef,
+        0xa0, 0xe0, 0x3b, 0x4d, 0xae, 0x2a, 0xf5, 0xb0, 0xc8, 0xeb, 0xbb, 0x3c, 0x83, 0x53, 0x99, 0x61,
+        0x17, 0x2b, 0x04, 0x7e, 0xba, 0x77, 0xd6, 0x26, 0xe1, 0x69, 0x14, 0x63, 0x55, 0x21, 0x0c, 0x7d,
+      ]);
+
+      const RCON = [0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
+
+      function gmul(a, b) {
+        let p = 0;
+        let aa = a;
+        let bb = b;
+        for (let i = 0; i < 8; i++) {
+          if ((bb & 1) !== 0) p ^= aa;
+          const hiBit = aa & 0x80;
+          aa = (aa << 1) & 0xff;
+          if (hiBit !== 0) aa ^= 0x1b;
+          bb >>= 1;
+        }
+        return p;
+      }
+
+      // AES-256 key expansion: 32-byte key -> 60 32-bit round words (240 bytes)
+      function expandAes256Key(keyBytes) {
+        if (keyBytes.length !== 32) {
+          throw new Error(`AES-256 requires a 32-byte (256-bit) key; got ${keyBytes.length} bytes.`);
+        }
+        const Nk = 8;
+        const Nr = 14;
+        const w = new Uint32Array(4 * (Nr + 1));
+
+        for (let i = 0; i < Nk; i++) {
+          w[i] =
+            ((keyBytes[4 * i] << 24) |
+              (keyBytes[4 * i + 1] << 16) |
+              (keyBytes[4 * i + 2] << 8) |
+              keyBytes[4 * i + 3]) >>>
+            0;
+        }
+
+        const subWord = (word) =>
+          ((SBOX[(word >>> 24) & 0xff] << 24) |
+            (SBOX[(word >>> 16) & 0xff] << 16) |
+            (SBOX[(word >>> 8) & 0xff] << 8) |
+            SBOX[word & 0xff]) >>>
+          0;
+
+        const rotWord = (word) => (((word << 8) | (word >>> 24)) >>> 0);
+
+        for (let i = Nk; i < w.length; i++) {
+          let temp = w[i - 1];
+          if (i % Nk === 0) {
+            temp = (subWord(rotWord(temp)) ^ (RCON[i / Nk] << 24)) >>> 0;
+          } else if (i % Nk === 4) {
+            temp = subWord(temp);
+          }
+          w[i] = (w[i - Nk] ^ temp) >>> 0;
+        }
+        return w;
+      }
+
+      function addRoundKey(state, w, round) {
+        for (let c = 0; c < 4; c++) {
+          const word = w[round * 4 + c];
+          state[c] ^= (word >>> 24) & 0xff;
+          state[c + 4] ^= (word >>> 16) & 0xff;
+          state[c + 8] ^= (word >>> 8) & 0xff;
+          state[c + 12] ^= word & 0xff;
+        }
+      }
+
+      // Encrypt single 16-byte block (used by CTR, CFB, OFB)
+      function aesEncryptBlock(input16, w) {
+        const Nr = 14;
+        const state = new Uint8Array(16);
+        // Column-major state layout
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            state[r * 4 + c] = input16[c * 4 + r];
+          }
+        }
+
+        addRoundKey(state, w, 0);
+
+        for (let round = 1; round < Nr; round++) {
+          for (let i = 0; i < 16; i++) state[i] = SBOX[state[i]];
+
+          // ShiftRows
+          let tmp = state[4];
+          state[4] = state[5];
+          state[5] = state[6];
+          state[6] = state[7];
+          state[7] = tmp;
+
+          tmp = state[8];
+          state[8] = state[10];
+          state[10] = tmp;
+          tmp = state[9];
+          state[9] = state[11];
+          state[11] = tmp;
+
+          tmp = state[15];
+          state[15] = state[14];
+          state[14] = state[13];
+          state[13] = state[12];
+          state[12] = tmp;
+
+          // MixColumns
+          for (let c = 0; c < 4; c++) {
+            const s0 = state[c];
+            const s1 = state[c + 4];
+            const s2 = state[c + 8];
+            const s3 = state[c + 12];
+            state[c] = gmul(0x02, s0) ^ gmul(0x03, s1) ^ s2 ^ s3;
+            state[c + 4] = s0 ^ gmul(0x02, s1) ^ gmul(0x03, s2) ^ s3;
+            state[c + 8] = s0 ^ s1 ^ gmul(0x02, s2) ^ gmul(0x03, s3);
+            state[c + 12] = gmul(0x03, s0) ^ s1 ^ s2 ^ gmul(0x02, s3);
+          }
+
+          addRoundKey(state, w, round);
+        }
+
+        // Final round
+        for (let i = 0; i < 16; i++) state[i] = SBOX[state[i]];
+
+        let tmp = state[4];
+        state[4] = state[5];
+        state[5] = state[6];
+        state[6] = state[7];
+        state[7] = tmp;
+
+        tmp = state[8];
+        state[8] = state[10];
+        state[10] = tmp;
+        tmp = state[9];
+        state[9] = state[11];
+        state[11] = tmp;
+
+        tmp = state[15];
+        state[15] = state[14];
+        state[14] = state[13];
+        state[13] = state[12];
+        state[12] = tmp;
+
+        addRoundKey(state, w, Nr);
+
+        const out = new Uint8Array(16);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            out[c * 4 + r] = state[r * 4 + c];
+          }
+        }
+        return out;
+      }
+
+      // Decrypt single 16-byte block (used by CBC)
+      function aesDecryptBlock(input16, w) {
+        const Nr = 14;
+        const state = new Uint8Array(16);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            state[r * 4 + c] = input16[c * 4 + r];
+          }
+        }
+
+        addRoundKey(state, w, Nr);
+
+        for (let round = Nr - 1; round >= 1; round--) {
+          // InvShiftRows
+          let tmp = state[7];
+          state[7] = state[6];
+          state[6] = state[5];
+          state[5] = state[4];
+          state[4] = tmp;
+
+          tmp = state[8];
+          state[8] = state[10];
+          state[10] = tmp;
+          tmp = state[9];
+          state[9] = state[11];
+          state[11] = tmp;
+
+          tmp = state[12];
+          state[12] = state[13];
+          state[13] = state[14];
+          state[14] = state[15];
+          state[15] = tmp;
+
+          // InvSubBytes
+          for (let i = 0; i < 16; i++) state[i] = INV_SBOX[state[i]];
+
+          addRoundKey(state, w, round);
+
+          // InvMixColumns
+          for (let c = 0; c < 4; c++) {
+            const s0 = state[c];
+            const s1 = state[c + 4];
+            const s2 = state[c + 8];
+            const s3 = state[c + 12];
+            state[c] = gmul(0x0e, s0) ^ gmul(0x0b, s1) ^ gmul(0x0d, s2) ^ gmul(0x09, s3);
+            state[c + 4] = gmul(0x09, s0) ^ gmul(0x0e, s1) ^ gmul(0x0b, s2) ^ gmul(0x0d, s3);
+            state[c + 8] = gmul(0x0d, s0) ^ gmul(0x09, s1) ^ gmul(0x0e, s2) ^ gmul(0x0b, s3);
+            state[c + 12] = gmul(0x0b, s0) ^ gmul(0x0d, s1) ^ gmul(0x09, s2) ^ gmul(0x0e, s3);
+          }
+        }
+
+        // Final inverse round
+        let tmp = state[7];
+        state[7] = state[6];
+        state[6] = state[5];
+        state[5] = state[4];
+        state[4] = tmp;
+
+        tmp = state[8];
+        state[8] = state[10];
+        state[10] = tmp;
+        tmp = state[9];
+        state[9] = state[11];
+        state[11] = tmp;
+
+        tmp = state[12];
+        state[12] = state[13];
+        state[13] = state[14];
+        state[14] = state[15];
+        state[15] = tmp;
+
+        for (let i = 0; i < 16; i++) state[i] = INV_SBOX[state[i]];
+
+        addRoundKey(state, w, 0);
+
+        const out = new Uint8Array(16);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            out[c * 4 + r] = state[r * 4 + c];
+          }
+        }
+        return out;
+      }
+
+      function incrementCounterBigEndian(counter16) {
+        const next = counter16.slice();
+        for (let i = 15; i >= 0; i--) {
+          if (next[i] === 0xff) {
+            next[i] = 0x00;
+          } else {
+            next[i] += 1;
+            break;
+          }
+        }
+        return next;
+      }
+
+      function decryptPureJs(ciphertext, key, iv, mode, usePkcs7) {
+        if (iv.length !== 16) {
+          throw new Error(`AES requires a 16-byte (128-bit) IV/counter; got ${iv.length} bytes.`);
+        }
+        const w = expandAes256Key(key);
+
+        if (mode === 'CBC') {
+          if (ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
+            throw new Error('CBC ciphertext length must be a non-zero multiple of 16 bytes.');
+          }
+          const out = new Uint8Array(ciphertext.length);
+          let prevBlock = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            const ctBlock = ciphertext.subarray(offset, offset + 16);
+            const decBlock = aesDecryptBlock(ctBlock, w);
+            for (let i = 0; i < 16; i++) {
+              out[offset + i] = decBlock[i] ^ prevBlock[i];
+            }
+            prevBlock = ctBlock.slice();
+          }
+          return usePkcs7 ? unpadPkcs7(out, 16) : out;
+        }
+
+        if (mode === 'CTR') {
+          const out = new Uint8Array(ciphertext.length);
+          let counter = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            const keystream = aesEncryptBlock(counter, w);
+            const chunkLen = Math.min(16, ciphertext.length - offset);
+            for (let i = 0; i < chunkLen; i++) {
+              out[offset + i] = ciphertext[offset + i] ^ keystream[i];
+            }
+            counter = incrementCounterBigEndian(counter);
+          }
+          return out;
+        }
+
+        if (mode === 'CFB') {
+          const out = new Uint8Array(ciphertext.length);
+          let shiftReg = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            const keystream = aesEncryptBlock(shiftReg, w);
+            const chunkLen = Math.min(16, ciphertext.length - offset);
+            const nextReg = new Uint8Array(16);
+            for (let i = 0; i < chunkLen; i++) {
+              out[offset + i] = ciphertext[offset + i] ^ keystream[i];
+            }
+            // Shift in ciphertext bytes (standard full-block CFB-128)
+            for (let i = 0; i < 16; i++) {
+              nextReg[i] = i < chunkLen ? ciphertext[offset + i] : shiftReg[i];
+            }
+            shiftReg = nextReg;
+          }
+          return out;
+        }
+
+        if (mode === 'OFB') {
+          const out = new Uint8Array(ciphertext.length);
+          let feedback = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            feedback = aesEncryptBlock(feedback, w);
+            const chunkLen = Math.min(16, ciphertext.length - offset);
+            for (let i = 0; i < chunkLen; i++) {
+              out[offset + i] = ciphertext[offset + i] ^ feedback[i];
+            }
+          }
+          return out;
+        }
+
+        throw new Error(`Unsupported cipher mode: ${mode}`);
+      }
+
+      async function decryptWebCryptoCbc(ciphertext, key, iv) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error('Web Crypto API is unavailable in this browser context.');
+        }
+        if (key.length !== 32) {
+          throw new Error(`AES-256 requires a 32-byte key; got ${key.length} bytes.`);
+        }
+        if (iv.length !== 16) {
+          throw new Error(`AES-CBC requires a 16-byte IV; got ${iv.length} bytes.`);
+        }
+        if (ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
+          throw new Error('AES-CBC ciphertext must be a non-zero multiple of 16 bytes.');
+        }
+
+        const cryptoKey = await window.crypto.subtle.importKey(
+          'raw',
+          key,
+          { name: 'AES-CBC' },
+          false,
+          ['decrypt']
+        );
+
+        const decryptedBuffer = await window.crypto.subtle.decrypt(
+          { name: 'AES-CBC', iv },
+          cryptoKey,
+          ciphertext
+        );
+
+        return new Uint8Array(decryptedBuffer);
+      }
+
+      function updateByteCounters() {
+        try {
+          const ctBytes = base64ToBytes(el.ciphertext.value);
+          el.ctByteLen.textContent = `${ctBytes.length} bytes`;
+          el.ctByteLen.className = 'text-xs font-mono text-emerald-400';
+        } catch {
+          el.ctByteLen.textContent = 'invalid b64';
+          el.ctByteLen.className = 'text-xs font-mono text-rose-400';
+        }
+
+        try {
+          const kBytes = hexToBytes(el.key.value, 'Key');
+          el.keyByteLen.textContent = `${kBytes.length} bytes`;
+          el.keyByteLen.className =
+            kBytes.length === 32 ? 'text-xs font-mono text-emerald-400' : 'text-xs font-mono text-amber-400';
+        } catch {
+          el.keyByteLen.textContent = 'invalid hex';
+          el.keyByteLen.className = 'text-xs font-mono text-rose-400';
+        }
+
+        try {
+          const ivBytes = hexToBytes(el.iv.value, 'IV');
+          el.ivByteLen.textContent = `${ivBytes.length} bytes`;
+          el.ivByteLen.className =
+            ivBytes.length === 16 ? 'text-xs font-mono text-emerald-400' : 'text-xs font-mono text-amber-400';
+        } catch {
+          el.ivByteLen.textContent = 'invalid hex';
+          el.ivByteLen.className = 'text-xs font-mono text-rose-400';
+        }
+      }
+
+      function syncModeAndEngineUI() {
+        const isWebCrypto = el.engine.value === 'webcrypto';
+        if (isWebCrypto) {
+          el.mode.value = 'CBC';
+          el.mode.disabled = true;
+          el.pkcs7Toggle.checked = true;
+          el.pkcs7Toggle.disabled = true;
+          el.pkcs7Container.classList.add('opacity-60');
+        } else {
+          el.mode.disabled = false;
+          const isCbc = el.mode.value === 'CBC';
+          el.pkcs7Toggle.disabled = !isCbc;
+          el.pkcs7Container.classList.toggle('opacity-60', !isCbc);
+        }
+      }
+
+      async function handleDecrypt() {
+        hideBanner();
+        try {
+          const ctBytes = base64ToBytes(el.ciphertext.value);
+          const keyBytes = hexToBytes(el.key.value, 'Key');
+          const ivBytes = hexToBytes(el.iv.value, 'IV');
+
+          const engine = el.engine.value;
+          const mode = engine === 'webcrypto' ? 'CBC' : el.mode.value;
+          const usePkcs7 = engine === 'webcrypto' ? true : el.pkcs7Toggle.checked;
+
+          let plainBytes;
+          if (engine === 'webcrypto') {
+            plainBytes = await decryptWebCryptoCbc(ctBytes, keyBytes, ivBytes);
+          } else {
+            plainBytes = decryptPureJs(ctBytes, keyBytes, ivBytes, mode, usePkcs7);
+          }
+
+          const utf8Result = bytesToUtf8Safe(plainBytes);
+          el.utf8Output.value = utf8Result.text;
+          el.hexOutput.value = bytesToHex(plainBytes);
+          el.base64Output.value = bytesToBase64(plainBytes);
+          el.outputMeta.textContent = `${plainBytes.length} bytes • ${engine === 'webcrypto' ? 'Web Crypto' : 'Pure JS'} ${mode}`;
+
+          if (utf8Result.validUtf8) {
+            el.utf8Note.textContent = 'Valid UTF-8 sequence decoded.';
+            el.utf8Note.className = 'mt-1 text-xs text-emerald-400';
+            showBanner('success', `Decrypted ${plainBytes.length} bytes via ${engine === 'webcrypto' ? 'Web Crypto AES-CBC' : `Pure JS AES-${mode}`}.`);
+          } else {
+            el.utf8Note.textContent = 'Contains non-UTF-8 / binary bytes; inspect Hex or Base64 above.';
+            el.utf8Note.className = 'mt-1 text-xs text-amber-400';
+            showBanner('warn', `Decryption completed (${plainBytes.length} bytes), but output is not valid UTF-8 text.`);
+          }
+        } catch (err) {
+          el.utf8Output.value = '';
+          el.hexOutput.value = '';
+          el.base64Output.value = '';
+          el.utf8Note.textContent = '';
+          el.outputMeta.textContent = 'Error';
+          showBanner('error', err && err.message ? err.message : 'Decryption failed.');
+        }
+      }
+
+      function resetToDefaults() {
+        el.ciphertext.value = DEFAULTS.ciphertext;
+        el.key.value = DEFAULTS.key;
+        el.iv.value = DEFAULTS.iv;
+        el.engine.value = 'webcrypto';
+        el.mode.value = 'CBC';
+        el.pkcs7Toggle.checked = true;
+        syncModeAndEngineUI();
+        updateByteCounters();
+        hideBanner();
+        handleDecrypt();
+      }
+
+      // Copy buttons using execCommand for iframe compatibility
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-copy-target');
+          const targetEl = document.getElementById(targetId);
+          if (!targetEl || !targetEl.value) return;
+
+          targetEl.select();
+          targetEl.setSelectionRange(0, targetEl.value.length);
+          let copied = false;
+          try {
+            copied = document.execCommand('copy');
+          } catch {
+            copied = false;
+          }
+
+          if (copied) {
+            const orig = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(() => {
+              btn.textContent = orig;
+            }, 1200);
+          } else {
+            showBanner('warn', 'Could not automatically copy text; please copy manually.');
+          }
+        });
+      });
+
+      // Event Listeners
+      el.decryptBtn.addEventListener('click', handleDecrypt);
+      el.resetBtn.addEventListener('click', resetToDefaults);
+      el.dismissBannerBtn.addEventListener('click', hideBanner);
+      el.engine.addEventListener('change', () => {
+        syncModeAndEngineUI();
+        handleDecrypt();
+      });
+      el.mode.addEventListener('change', () => {
+        syncModeAndEngineUI();
+        handleDecrypt();
+      });
+      el.pkcs7Toggle.addEventListener('change', handleDecrypt);
+
+      [el.ciphertext, el.key, el.iv].forEach((input) => {
+        input.addEventListener('input', updateByteCounters);
+      });
+
+      // Initialize
+      syncModeAndEngineUI();
+      updateByteCounters();
+      handleDecrypt();
+    })();
+  </script>
+</body>
+</html></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <!-- Main Container -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-indigo-400 font-mono text-sm font-semibold">
+            256
+          </span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            AES-256 Decryption Playground
+          </h1>
+        </div>
+        <p class="mt-1.5 text-sm text-slate-400">
+          Client-side decryption using Web Crypto API (AES-CBC) and a self-contained pure JS block/stream engine.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button
+          id="resetDefaultsBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer"
+        >
+          Reset Sample Values
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Feedback Banner -->
+    <div id="statusBanner" class="hidden mt-5 rounded-xl border px-4 py-3 text-sm transition-all" role="alert">
+      <div class="flex items-start justify-between gap-3">
+        <div id="statusMessage" class="font-medium break-words"></div>
+        <button
+          id="dismissBannerBtn"
+          type="button"
+          aria-label="Dismiss message"
+          class="text-xs opacity-70 hover:opacity-100 px-1.5 py-0.5 rounded cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Column: Inputs & Mode Controls -->
+      <section class="lg:col-span-6 space-y-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">
+          Inputs &amp; Cipher Configuration
+        </h2>
+
+        <!-- Ciphertext Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="ciphertextInput" class="block text-sm font-medium text-slate-200">
+              Ciphertext (Base64)
+            </label>
+            <span id="ctByteLen" class="text-xs font-mono text-slate-400">32 bytes</span>
+          </div>
+          <textarea
+            id="ciphertextInput"
+            rows="2"
+            spellcheck="false"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-100 outline-none transition"
+            placeholder="Enter Base64 ciphertext..."
+          >QA90ufgewhaHbsuIMUpxBHS6prqMJeI2TXQZq6tbsb4=</textarea>
+        </div>
+
+        <!-- Key Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="keyInput" class="block text-sm font-medium text-slate-200">
+              Key (Hex, 32 bytes / 256-bit)
+            </label>
+            <span id="keyByteLen" class="text-xs font-mono text-emerald-400">32 bytes</span>
+          </div>
+          <input
+            id="keyInput"
+            type="text"
+            spellcheck="false"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-100 outline-none transition"
+            value="0a7b322ee43a60b4fb4389e233fb9044bbfa59f68250e5e98784328e85811424"
+          />
+        </div>
+
+        <!-- IV Input -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="ivInput" class="block text-sm font-medium text-slate-200">
+              IV / Counter / Nonce (Hex, 16 bytes / 128-bit)
+            </label>
+            <span id="ivByteLen" class="text-xs font-mono text-emerald-400">16 bytes</span>
+          </div>
+          <input
+            id="ivInput"
+            type="text"
+            spellcheck="false"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-100 outline-none transition"
+            value="050c6ae25c94fccbd7b1a57c3b5c83f6"
+          />
+        </div>
+
+        <!-- Engine & Mode Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div>
+            <label for="engineSelect" class="block text-sm font-medium text-slate-200 mb-1.5">
+              Implementation
+            </label>
+            <select
+              id="engineSelect"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm text-slate-100 outline-none transition cursor-pointer"
+            >
+              <option value="webcrypto" selected>Web Crypto API (CBC)</option>
+              <option value="purejs">Pure JS Engine (All Modes)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="modeSelect" class="block text-sm font-medium text-slate-200 mb-1.5">
+              Cipher Mode
+            </label>
+            <select
+              id="modeSelect"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 px-3 py-2.5 text-sm text-slate-100 outline-none transition cursor-pointer"
+            >
+              <option value="CBC" selected>CBC</option>
+              <option value="CTR">CTR (Big-Endian 128-bit)</option>
+              <option value="CFB">CFB (Full 128-bit Block)</option>
+              <option value="OFB">OFB (Full 128-bit Block)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- PKCS#7 Unpad Toggle (CBC) -->
+        <div id="pkcs7Container" class="flex items-center justify-between rounded-xl bg-slate-950/80 border border-slate-800 px-4 py-3">
+          <div>
+            <label for="pkcs7Toggle" class="text-sm font-medium text-slate-200 cursor-pointer">
+              PKCS#7 Unpadding (CBC)
+            </label>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Strip trailing PKCS#7 pad bytes when enabled; keep raw block bytes when off.
+            </p>
+          </div>
+          <input
+            id="pkcs7Toggle"
+            type="checkbox"
+            checked
+            class="w-4 h-4 rounded accent-indigo-500 cursor-pointer"
+          />
+        </div>
+
+        <!-- Decrypt Button -->
+        <button
+          id="decryptBtn"
+          type="button"
+          class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 transition cursor-pointer"
+        >
+          Decrypt Payload
+        </button>
+      </section>
+
+      <!-- Right Column: Outputs -->
+      <section class="lg:col-span-6 space-y-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">
+            Decrypted Output
+          </h2>
+          <span id="outputMeta" class="text-xs font-mono text-slate-400">Ready</span>
+        </div>
+
+        <!-- UTF-8 Output -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="utf8Output" class="text-sm font-medium text-slate-200">
+              UTF-8 Text
+            </label>
+            <button
+              type="button"
+              data-copy-target="utf8Output"
+              class="copy-btn text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded-md hover:bg-slate-800 transition cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <textarea
+            id="utf8Output"
+            rows="3"
+            readonly
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-slate-200 outline-none"
+            placeholder="Click 'Decrypt Payload' to view output..."
+          ></textarea>
+          <p id="utf8Note" class="mt-1 text-xs text-slate-500"></p>
+        </div>
+
+        <!-- Hex Output -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="hexOutput" class="text-sm font-medium text-slate-200">
+              Hexadecimal
+            </label>
+            <button
+              type="button"
+              data-copy-target="hexOutput"
+              class="copy-btn text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded-md hover:bg-slate-800 transition cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <textarea
+            id="hexOutput"
+            rows="2"
+            readonly
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-emerald-300/90 outline-none"
+            placeholder="Hex bytes will appear here..."
+          ></textarea>
+        </div>
+
+        <!-- Base64 Output -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="base64Output" class="text-sm font-medium text-slate-200">
+              Base64
+            </label>
+            <button
+              type="button"
+              data-copy-target="base64Output"
+              class="copy-btn text-xs font-medium text-indigo-400 hover:text-indigo-300 px-2 py-1 rounded-md hover:bg-slate-800 transition cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <textarea
+            id="base64Output"
+            rows="2"
+            readonly
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-amber-300/90 outline-none"
+            placeholder="Base64 output will appear here..."
+          ></textarea>
+        </div>
+
+        <!-- Technical Note -->
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 p-3.5 text-xs text-slate-400 leading-relaxed">
+          <span class="font-semibold text-slate-300">Note on Web Crypto CBC:</span>
+          The browser's <code class="font-mono text-slate-300">crypto.subtle.decrypt</code> always validates and removes PKCS#7 padding in CBC mode. Switch to the <span class="text-slate-300 font-medium">Pure JS Engine</span> if you need to inspect unpadded CBC blocks or run <span class="text-slate-300 font-medium">CTR</span>, <span class="text-slate-300 font-medium">CFB</span>, or <span class="text-slate-300 font-medium">OFB</span>.
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Self-contained AES-256 implementation (FIPS 197) + CBC, CTR, CFB, OFB modes
+     * paired with Web Crypto API CBC support and Base64 / Hex / UTF-8 utilities.
+     */
+    (function () {
+      const DEFAULTS = {
+        ciphertext: 'QA90ufgewhaHbsuIMUpxBHS6prqMJeI2TXQZq6tbsb4=',
+        key: '0a7b322ee43a60b4fb4389e233fb9044bbfa59f68250e5e98784328e85811424',
+        iv: '050c6ae25c94fccbd7b1a57c3b5c83f6',
+      };
+
+      // DOM References
+      const el = {
+        ciphertext: document.getElementById('ciphertextInput'),
+        key: document.getElementById('keyInput'),
+        iv: document.getElementById('ivInput'),
+        engine: document.getElementById('engineSelect'),
+        mode: document.getElementById('modeSelect'),
+        pkcs7Toggle: document.getElementById('pkcs7Toggle'),
+        pkcs7Container: document.getElementById('pkcs7Container'),
+        decryptBtn: document.getElementById('decryptBtn'),
+        resetBtn: document.getElementById('resetDefaultsBtn'),
+        banner: document.getElementById('statusBanner'),
+        bannerMsg: document.getElementById('statusMessage'),
+        dismissBannerBtn: document.getElementById('dismissBannerBtn'),
+        ctByteLen: document.getElementById('ctByteLen'),
+        keyByteLen: document.getElementById('keyByteLen'),
+        ivByteLen: document.getElementById('ivByteLen'),
+        outputMeta: document.getElementById('outputMeta'),
+        utf8Output: document.getElementById('utf8Output'),
+        utf8Note: document.getElementById('utf8Note'),
+        hexOutput: document.getElementById('hexOutput'),
+        base64Output: document.getElementById('base64Output'),
+      };
+
+      function showBanner(type, message) {
+        el.banner.classList.remove(
+          'hidden',
+          'bg-emerald-950/60',
+          'border-emerald-700/70',
+          'text-emerald-200',
+          'bg-amber-950/60',
+          'border-amber-700/70',
+          'text-amber-200',
+          'bg-rose-950/60',
+          'border-rose-700/70',
+          'text-rose-200'
+        );
+
+        if (type === 'success') {
+          el.banner.classList.add('bg-emerald-950/60', 'border-emerald-700/70', 'text-emerald-200');
+        } else if (type === 'warn') {
+          el.banner.classList.add('bg-amber-950/60', 'border-amber-700/70', 'text-amber-200');
+        } else {
+          el.banner.classList.add('bg-rose-950/60', 'border-rose-700/70', 'text-rose-200');
+        }
+
+        el.bannerMsg.textContent = message;
+      }
+
+      function hideBanner() {
+        el.banner.classList.add('hidden');
+      }
+
+      // Encoding / Decoding helpers
+      function hexToBytes(hexStr, label) {
+        const cleaned = hexStr.trim().replace(/^0x/i, '').replace(/\s+/g, '');
+        if (!cleaned) {
+          throw new Error(`${label} cannot be empty.`);
+        }
+        if (!/^[0-9a-fA-F]+$/.test(cleaned) || cleaned.length % 2 !== 0) {
+          throw new Error(`${label} must be valid even-length hexadecimal.`);
+        }
+        const out = new Uint8Array(cleaned.length / 2);
+        for (let i = 0; i < out.length; i++) {
+          out[i] = parseInt(cleaned.slice(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+      }
+
+      function bytesToHex(bytes) {
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function base64ToBytes(b64Str) {
+        const cleaned = b64Str.trim().replace(/\s+/g, '');
+        if (!cleaned) {
+          throw new Error('Ciphertext cannot be empty.');
+        }
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned) || cleaned.length % 4 !== 0) {
+          throw new Error('Ciphertext must be valid Base64.');
+        }
+        const binary = atob(cleaned);
+        const out = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          out[i] = binary.charCodeAt(i);
+        }
+        return out;
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function bytesToUtf8Safe(bytes) {
+        try {
+          const decoder = new TextDecoder('utf-8', { fatal: true });
+          return { text: decoder.decode(bytes), validUtf8: true };
+        } catch (_err) {
+          // Fallback replacement view so binary/non-UTF-8 bytes remain inspectable
+          const lossy = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          return { text: lossy, validUtf8: false };
+        }
+      }
+
+      function unpadPkcs7(data, blockSize = 16) {
+        if (data.length === 0 || data.length % blockSize !== 0) {
+          throw new Error('Invalid data length for PKCS#7 unpadding.');
+        }
+        const padLen = data[data.length - 1];
+        if (padLen < 1 || padLen > blockSize) {
+          throw new Error(`Invalid PKCS#7 padding byte (0x${padLen.toString(16).padStart(2, '0')}).`);
+        }
+        for (let i = data.length - padLen; i < data.length; i++) {
+          if (data[i] !== padLen) {
+            throw new Error('PKCS#7 padding byte mismatch across trailing block.');
+          }
+        }
+        return data.slice(0, data.length - padLen);
+      }
+
+      // Pure JS AES-256 Implementation (FIPS 197)
+      const SBOX = new Uint8Array([
+        0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+        0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+        0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+        0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+        0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+        0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+        0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+        0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+        0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+        0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+        0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+        0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+        0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+        0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+        0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+        0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16,
+      ]);
+
+      const INV_SBOX = new Uint8Array([
+        0x52, 0x09, 0x6a, 0xd5, 0x30, 0x36, 0xa5, 0x38, 0xbf, 0x40, 0xa3, 0x9e, 0x81, 0xf3, 0xd7, 0xfb,
+        0x7c, 0xe3, 0x39, 0x82, 0x9b, 0x2f, 0xff, 0x87, 0x34, 0x8e, 0x43, 0x44, 0xc4, 0xde, 0xe9, 0xcb,
+        0x54, 0x7b, 0x94, 0x32, 0xa6, 0xc2, 0x23, 0x3d, 0xee, 0x4c, 0x95, 0x0b, 0x42, 0xfa, 0xc3, 0x4e,
+        0x08, 0x2e, 0xa1, 0x66, 0x28, 0xd9, 0x24, 0xb2, 0x76, 0x5b, 0xa2, 0x49, 0x6d, 0x8b, 0xd1, 0x25,
+        0x72, 0xf8, 0xf6, 0x64, 0x86, 0x68, 0x98, 0x16, 0xd4, 0xa4, 0x5c, 0xcc, 0x5d, 0x65, 0xb6, 0x92,
+        0x6c, 0x70, 0x48, 0x50, 0xfd, 0xed, 0xb9, 0xda, 0x5e, 0x15, 0x46, 0x57, 0xa7, 0x8d, 0x9d, 0x84,
+        0x90, 0xd8, 0xab, 0x00, 0x8c, 0xbc, 0xd3, 0x0a, 0xf7, 0xe4, 0x58, 0x05, 0xb8, 0xb3, 0x45, 0x06,
+        0xd0, 0x2c, 0x1e, 0x8f, 0xca, 0x3f, 0x0f, 0x02, 0xc1, 0xaf, 0xbd, 0x03, 0x01, 0x13, 0x8a, 0x6b,
+        0x3a, 0x91, 0x11, 0x41, 0x4f, 0x67, 0xdc, 0xea, 0x97, 0xf2, 0xcf, 0xce, 0xf0, 0xb4, 0xe6, 0x73,
+        0x96, 0xac, 0x74, 0x22, 0xe7, 0xad, 0x35, 0x85, 0xe2, 0xf9, 0x37, 0xe8, 0x1c, 0x75, 0xdf, 0x6e,
+        0x47, 0xf1, 0x1a, 0x71, 0x1d, 0x29, 0xc5, 0x89, 0x6f, 0xb7, 0x62, 0x0e, 0xaa, 0x18, 0xbe, 0x1b,
+        0xfc, 0x56, 0x3e, 0x4b, 0xc6, 0xd2, 0x79, 0x20, 0x9a, 0xdb, 0xc0, 0xfe, 0x78, 0xcd, 0x5a, 0xf4,
+        0x1f, 0xdd, 0xa8, 0x33, 0x88, 0x07, 0xc7, 0x31, 0xb1, 0x12, 0x10, 0x59, 0x27, 0x80, 0xec, 0x5f,
+        0x60, 0x51, 0x7f, 0xa9, 0x19, 0xb5, 0x4a, 0x0d, 0x2d, 0xe5, 0x7a, 0x9f, 0x93, 0xc9, 0x9c, 0xef,
+        0xa0, 0xe0, 0x3b, 0x4d, 0xae, 0x2a, 0xf5, 0xb0, 0xc8, 0xeb, 0xbb, 0x3c, 0x83, 0x53, 0x99, 0x61,
+        0x17, 0x2b, 0x04, 0x7e, 0xba, 0x77, 0xd6, 0x26, 0xe1, 0x69, 0x14, 0x63, 0x55, 0x21, 0x0c, 0x7d,
+      ]);
+
+      const RCON = [0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
+
+      function gmul(a, b) {
+        let p = 0;
+        let aa = a;
+        let bb = b;
+        for (let i = 0; i < 8; i++) {
+          if ((bb & 1) !== 0) p ^= aa;
+          const hiBit = aa & 0x80;
+          aa = (aa << 1) & 0xff;
+          if (hiBit !== 0) aa ^= 0x1b;
+          bb >>= 1;
+        }
+        return p;
+      }
+
+      // AES-256 key expansion: 32-byte key -> 60 32-bit round words (240 bytes)
+      function expandAes256Key(keyBytes) {
+        if (keyBytes.length !== 32) {
+          throw new Error(`AES-256 requires a 32-byte (256-bit) key; got ${keyBytes.length} bytes.`);
+        }
+        const Nk = 8;
+        const Nr = 14;
+        const w = new Uint32Array(4 * (Nr + 1));
+
+        for (let i = 0; i < Nk; i++) {
+          w[i] =
+            ((keyBytes[4 * i] << 24) |
+              (keyBytes[4 * i + 1] << 16) |
+              (keyBytes[4 * i + 2] << 8) |
+              keyBytes[4 * i + 3]) >>>
+            0;
+        }
+
+        const subWord = (word) =>
+          ((SBOX[(word >>> 24) & 0xff] << 24) |
+            (SBOX[(word >>> 16) & 0xff] << 16) |
+            (SBOX[(word >>> 8) & 0xff] << 8) |
+            SBOX[word & 0xff]) >>>
+          0;
+
+        const rotWord = (word) => (((word << 8) | (word >>> 24)) >>> 0);
+
+        for (let i = Nk; i < w.length; i++) {
+          let temp = w[i - 1];
+          if (i % Nk === 0) {
+            temp = (subWord(rotWord(temp)) ^ (RCON[i / Nk] << 24)) >>> 0;
+          } else if (i % Nk === 4) {
+            temp = subWord(temp);
+          }
+          w[i] = (w[i - Nk] ^ temp) >>> 0;
+        }
+        return w;
+      }
+
+      function addRoundKey(state, w, round) {
+        for (let c = 0; c < 4; c++) {
+          const word = w[round * 4 + c];
+          state[c] ^= (word >>> 24) & 0xff;
+          state[c + 4] ^= (word >>> 16) & 0xff;
+          state[c + 8] ^= (word >>> 8) & 0xff;
+          state[c + 12] ^= word & 0xff;
+        }
+      }
+
+      // Encrypt single 16-byte block (used by CTR, CFB, OFB)
+      function aesEncryptBlock(input16, w) {
+        const Nr = 14;
+        const state = new Uint8Array(16);
+        // Column-major state layout
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            state[r * 4 + c] = input16[c * 4 + r];
+          }
+        }
+
+        addRoundKey(state, w, 0);
+
+        for (let round = 1; round < Nr; round++) {
+          for (let i = 0; i < 16; i++) state[i] = SBOX[state[i]];
+
+          // ShiftRows
+          let tmp = state[4];
+          state[4] = state[5];
+          state[5] = state[6];
+          state[6] = state[7];
+          state[7] = tmp;
+
+          tmp = state[8];
+          state[8] = state[10];
+          state[10] = tmp;
+          tmp = state[9];
+          state[9] = state[11];
+          state[11] = tmp;
+
+          tmp = state[15];
+          state[15] = state[14];
+          state[14] = state[13];
+          state[13] = state[12];
+          state[12] = tmp;
+
+          // MixColumns
+          for (let c = 0; c < 4; c++) {
+            const s0 = state[c];
+            const s1 = state[c + 4];
+            const s2 = state[c + 8];
+            const s3 = state[c + 12];
+            state[c] = gmul(0x02, s0) ^ gmul(0x03, s1) ^ s2 ^ s3;
+            state[c + 4] = s0 ^ gmul(0x02, s1) ^ gmul(0x03, s2) ^ s3;
+            state[c + 8] = s0 ^ s1 ^ gmul(0x02, s2) ^ gmul(0x03, s3);
+            state[c + 12] = gmul(0x03, s0) ^ s1 ^ s2 ^ gmul(0x02, s3);
+          }
+
+          addRoundKey(state, w, round);
+        }
+
+        // Final round
+        for (let i = 0; i < 16; i++) state[i] = SBOX[state[i]];
+
+        let tmp = state[4];
+        state[4] = state[5];
+        state[5] = state[6];
+        state[6] = state[7];
+        state[7] = tmp;
+
+        tmp = state[8];
+        state[8] = state[10];
+        state[10] = tmp;
+        tmp = state[9];
+        state[9] = state[11];
+        state[11] = tmp;
+
+        tmp = state[15];
+        state[15] = state[14];
+        state[14] = state[13];
+        state[13] = state[12];
+        state[12] = tmp;
+
+        addRoundKey(state, w, Nr);
+
+        const out = new Uint8Array(16);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            out[c * 4 + r] = state[r * 4 + c];
+          }
+        }
+        return out;
+      }
+
+      // Decrypt single 16-byte block (used by CBC)
+      function aesDecryptBlock(input16, w) {
+        const Nr = 14;
+        const state = new Uint8Array(16);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            state[r * 4 + c] = input16[c * 4 + r];
+          }
+        }
+
+        addRoundKey(state, w, Nr);
+
+        for (let round = Nr - 1; round >= 1; round--) {
+          // InvShiftRows
+          let tmp = state[7];
+          state[7] = state[6];
+          state[6] = state[5];
+          state[5] = state[4];
+          state[4] = tmp;
+
+          tmp = state[8];
+          state[8] = state[10];
+          state[10] = tmp;
+          tmp = state[9];
+          state[9] = state[11];
+          state[11] = tmp;
+
+          tmp = state[12];
+          state[12] = state[13];
+          state[13] = state[14];
+          state[14] = state[15];
+          state[15] = tmp;
+
+          // InvSubBytes
+          for (let i = 0; i < 16; i++) state[i] = INV_SBOX[state[i]];
+
+          addRoundKey(state, w, round);
+
+          // InvMixColumns
+          for (let c = 0; c < 4; c++) {
+            const s0 = state[c];
+            const s1 = state[c + 4];
+            const s2 = state[c + 8];
+            const s3 = state[c + 12];
+            state[c] = gmul(0x0e, s0) ^ gmul(0x0b, s1) ^ gmul(0x0d, s2) ^ gmul(0x09, s3);
+            state[c + 4] = gmul(0x09, s0) ^ gmul(0x0e, s1) ^ gmul(0x0b, s2) ^ gmul(0x0d, s3);
+            state[c + 8] = gmul(0x0d, s0) ^ gmul(0x09, s1) ^ gmul(0x0e, s2) ^ gmul(0x0b, s3);
+            state[c + 12] = gmul(0x0b, s0) ^ gmul(0x0d, s1) ^ gmul(0x09, s2) ^ gmul(0x0e, s3);
+          }
+        }
+
+        // Final inverse round
+        let tmp = state[7];
+        state[7] = state[6];
+        state[6] = state[5];
+        state[5] = state[4];
+        state[4] = tmp;
+
+        tmp = state[8];
+        state[8] = state[10];
+        state[10] = tmp;
+        tmp = state[9];
+        state[9] = state[11];
+        state[11] = tmp;
+
+        tmp = state[12];
+        state[12] = state[13];
+        state[13] = state[14];
+        state[14] = state[15];
+        state[15] = tmp;
+
+        for (let i = 0; i < 16; i++) state[i] = INV_SBOX[state[i]];
+
+        addRoundKey(state, w, 0);
+
+        const out = new Uint8Array(16);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            out[c * 4 + r] = state[r * 4 + c];
+          }
+        }
+        return out;
+      }
+
+      function incrementCounterBigEndian(counter16) {
+        const next = counter16.slice();
+        for (let i = 15; i >= 0; i--) {
+          if (next[i] === 0xff) {
+            next[i] = 0x00;
+          } else {
+            next[i] += 1;
+            break;
+          }
+        }
+        return next;
+      }
+
+      function decryptPureJs(ciphertext, key, iv, mode, usePkcs7) {
+        if (iv.length !== 16) {
+          throw new Error(`AES requires a 16-byte (128-bit) IV/counter; got ${iv.length} bytes.`);
+        }
+        const w = expandAes256Key(key);
+
+        if (mode === 'CBC') {
+          if (ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
+            throw new Error('CBC ciphertext length must be a non-zero multiple of 16 bytes.');
+          }
+          const out = new Uint8Array(ciphertext.length);
+          let prevBlock = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            const ctBlock = ciphertext.subarray(offset, offset + 16);
+            const decBlock = aesDecryptBlock(ctBlock, w);
+            for (let i = 0; i < 16; i++) {
+              out[offset + i] = decBlock[i] ^ prevBlock[i];
+            }
+            prevBlock = ctBlock.slice();
+          }
+          return usePkcs7 ? unpadPkcs7(out, 16) : out;
+        }
+
+        if (mode === 'CTR') {
+          const out = new Uint8Array(ciphertext.length);
+          let counter = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            const keystream = aesEncryptBlock(counter, w);
+            const chunkLen = Math.min(16, ciphertext.length - offset);
+            for (let i = 0; i < chunkLen; i++) {
+              out[offset + i] = ciphertext[offset + i] ^ keystream[i];
+            }
+            counter = incrementCounterBigEndian(counter);
+          }
+          return out;
+        }
+
+        if (mode === 'CFB') {
+          const out = new Uint8Array(ciphertext.length);
+          let shiftReg = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            const keystream = aesEncryptBlock(shiftReg, w);
+            const chunkLen = Math.min(16, ciphertext.length - offset);
+            const nextReg = new Uint8Array(16);
+            for (let i = 0; i < chunkLen; i++) {
+              out[offset + i] = ciphertext[offset + i] ^ keystream[i];
+            }
+            // Shift in ciphertext bytes (standard full-block CFB-128)
+            for (let i = 0; i < 16; i++) {
+              nextReg[i] = i < chunkLen ? ciphertext[offset + i] : shiftReg[i];
+            }
+            shiftReg = nextReg;
+          }
+          return out;
+        }
+
+        if (mode === 'OFB') {
+          const out = new Uint8Array(ciphertext.length);
+          let feedback = iv.slice();
+          for (let offset = 0; offset < ciphertext.length; offset += 16) {
+            feedback = aesEncryptBlock(feedback, w);
+            const chunkLen = Math.min(16, ciphertext.length - offset);
+            for (let i = 0; i < chunkLen; i++) {
+              out[offset + i] = ciphertext[offset + i] ^ feedback[i];
+            }
+          }
+          return out;
+        }
+
+        throw new Error(`Unsupported cipher mode: ${mode}`);
+      }
+
+      async function decryptWebCryptoCbc(ciphertext, key, iv) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error('Web Crypto API is unavailable in this browser context.');
+        }
+        if (key.length !== 32) {
+          throw new Error(`AES-256 requires a 32-byte key; got ${key.length} bytes.`);
+        }
+        if (iv.length !== 16) {
+          throw new Error(`AES-CBC requires a 16-byte IV; got ${iv.length} bytes.`);
+        }
+        if (ciphertext.length === 0 || ciphertext.length % 16 !== 0) {
+          throw new Error('AES-CBC ciphertext must be a non-zero multiple of 16 bytes.');
+        }
+
+        const cryptoKey = await window.crypto.subtle.importKey(
+          'raw',
+          key,
+          { name: 'AES-CBC' },
+          false,
+          ['decrypt']
+        );
+
+        const decryptedBuffer = await window.crypto.subtle.decrypt(
+          { name: 'AES-CBC', iv },
+          cryptoKey,
+          ciphertext
+        );
+
+        return new Uint8Array(decryptedBuffer);
+      }
+
+      function updateByteCounters() {
+        try {
+          const ctBytes = base64ToBytes(el.ciphertext.value);
+          el.ctByteLen.textContent = `${ctBytes.length} bytes`;
+          el.ctByteLen.className = 'text-xs font-mono text-emerald-400';
+        } catch {
+          el.ctByteLen.textContent = 'invalid b64';
+          el.ctByteLen.className = 'text-xs font-mono text-rose-400';
+        }
+
+        try {
+          const kBytes = hexToBytes(el.key.value, 'Key');
+          el.keyByteLen.textContent = `${kBytes.length} bytes`;
+          el.keyByteLen.className =
+            kBytes.length === 32 ? 'text-xs font-mono text-emerald-400' : 'text-xs font-mono text-amber-400';
+        } catch {
+          el.keyByteLen.textContent = 'invalid hex';
+          el.keyByteLen.className = 'text-xs font-mono text-rose-400';
+        }
+
+        try {
+          const ivBytes = hexToBytes(el.iv.value, 'IV');
+          el.ivByteLen.textContent = `${ivBytes.length} bytes`;
+          el.ivByteLen.className =
+            ivBytes.length === 16 ? 'text-xs font-mono text-emerald-400' : 'text-xs font-mono text-amber-400';
+        } catch {
+          el.ivByteLen.textContent = 'invalid hex';
+          el.ivByteLen.className = 'text-xs font-mono text-rose-400';
+        }
+      }
+
+      function syncModeAndEngineUI() {
+        const isWebCrypto = el.engine.value === 'webcrypto';
+        if (isWebCrypto) {
+          el.mode.value = 'CBC';
+          el.mode.disabled = true;
+          el.pkcs7Toggle.checked = true;
+          el.pkcs7Toggle.disabled = true;
+          el.pkcs7Container.classList.add('opacity-60');
+        } else {
+          el.mode.disabled = false;
+          const isCbc = el.mode.value === 'CBC';
+          el.pkcs7Toggle.disabled = !isCbc;
+          el.pkcs7Container.classList.toggle('opacity-60', !isCbc);
+        }
+      }
+
+      async function handleDecrypt() {
+        hideBanner();
+        try {
+          const ctBytes = base64ToBytes(el.ciphertext.value);
+          const keyBytes = hexToBytes(el.key.value, 'Key');
+          const ivBytes = hexToBytes(el.iv.value, 'IV');
+
+          const engine = el.engine.value;
+          const mode = engine === 'webcrypto' ? 'CBC' : el.mode.value;
+          const usePkcs7 = engine === 'webcrypto' ? true : el.pkcs7Toggle.checked;
+
+          let plainBytes;
+          if (engine === 'webcrypto') {
+            plainBytes = await decryptWebCryptoCbc(ctBytes, keyBytes, ivBytes);
+          } else {
+            plainBytes = decryptPureJs(ctBytes, keyBytes, ivBytes, mode, usePkcs7);
+          }
+
+          const utf8Result = bytesToUtf8Safe(plainBytes);
+          el.utf8Output.value = utf8Result.text;
+          el.hexOutput.value = bytesToHex(plainBytes);
+          el.base64Output.value = bytesToBase64(plainBytes);
+          el.outputMeta.textContent = `${plainBytes.length} bytes • ${engine === 'webcrypto' ? 'Web Crypto' : 'Pure JS'} ${mode}`;
+
+          if (utf8Result.validUtf8) {
+            el.utf8Note.textContent = 'Valid UTF-8 sequence decoded.';
+            el.utf8Note.className = 'mt-1 text-xs text-emerald-400';
+            showBanner('success', `Decrypted ${plainBytes.length} bytes via ${engine === 'webcrypto' ? 'Web Crypto AES-CBC' : `Pure JS AES-${mode}`}.`);
+          } else {
+            el.utf8Note.textContent = 'Contains non-UTF-8 / binary bytes; inspect Hex or Base64 above.';
+            el.utf8Note.className = 'mt-1 text-xs text-amber-400';
+            showBanner('warn', `Decryption completed (${plainBytes.length} bytes), but output is not valid UTF-8 text.`);
+          }
+        } catch (err) {
+          el.utf8Output.value = '';
+          el.hexOutput.value = '';
+          el.base64Output.value = '';
+          el.utf8Note.textContent = '';
+          el.outputMeta.textContent = 'Error';
+          showBanner('error', err && err.message ? err.message : 'Decryption failed.');
+        }
+      }
+
+      function resetToDefaults() {
+        el.ciphertext.value = DEFAULTS.ciphertext;
+        el.key.value = DEFAULTS.key;
+        el.iv.value = DEFAULTS.iv;
+        el.engine.value = 'webcrypto';
+        el.mode.value = 'CBC';
+        el.pkcs7Toggle.checked = true;
+        syncModeAndEngineUI();
+        updateByteCounters();
+        hideBanner();
+        handleDecrypt();
+      }
+
+      // Copy buttons using execCommand for iframe compatibility
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-copy-target');
+          const targetEl = document.getElementById(targetId);
+          if (!targetEl || !targetEl.value) return;
+
+          targetEl.select();
+          targetEl.setSelectionRange(0, targetEl.value.length);
+          let copied = false;
+          try {
+            copied = document.execCommand('copy');
+          } catch {
+            copied = false;
+          }
+
+          if (copied) {
+            const orig = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(() => {
+              btn.textContent = orig;
+            }, 1200);
+          } else {
+            showBanner('warn', 'Could not automatically copy text; please copy manually.');
+          }
+        });
+      });
+
+      // Event Listeners
+      el.decryptBtn.addEventListener('click', handleDecrypt);
+      el.resetBtn.addEventListener('click', resetToDefaults);
+      el.dismissBannerBtn.addEventListener('click', hideBanner);
+      el.engine.addEventListener('change', () => {
+        syncModeAndEngineUI();
+        handleDecrypt();
+      });
+      el.mode.addEventListener('change', () => {
+        syncModeAndEngineUI();
+        handleDecrypt();
+      });
+      el.pkcs7Toggle.addEventListener('change', handleDecrypt);
+
+      [el.ciphertext, el.key, el.iv].forEach((input) => {
+        input.addEventListener('input', updateByteCounters);
+      });
+
+      // Initialize
+      syncModeAndEngineUI();
+      updateByteCounters();
+      handleDecrypt();
+    })();
+  </script>
+</body>
+</html>
